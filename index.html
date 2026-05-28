@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Arbitrage Basket</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --red: #e63946;
+      --blue: #1d6fa4;
+      --bg: #0f0f0f;
+      --surface: #1a1a1a;
+      --surface2: #252525;
+      --text: #f5f5f5;
+      --muted: #777;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px;
+      padding-bottom: max(8px, env(safe-area-inset-bottom));
+    }
+
+    /* ── TIMER ── */
+    header {
+      background: var(--surface);
+      border-radius: 14px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .timer-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .timer-input-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .timer-input-wrap label { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; }
+    .timer-input-wrap input {
+      width: 52px;
+      background: var(--surface2);
+      border: 1px solid #444;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 4px;
+      font-size: 1rem;
+      text-align: center;
+    }
+
+    .timer-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .timer-display {
+      font-size: clamp(2.2rem, 8vw, 3.2rem);
+      font-weight: 800;
+      letter-spacing: 3px;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+
+    .quarter-display {
+      font-size: 0.8rem;
+      color: var(--muted);
+      letter-spacing: 1px;
+    }
+
+    .timer-right {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .btn-timer {
+      border: none;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 10px 14px;
+      min-height: 44px;
+      transition: transform 0.1s, opacity 0.15s;
+      white-space: nowrap;
+    }
+    .btn-timer:active { transform: scale(0.94); }
+    .btn-timer.start  { background: #1e7e34; color: #fff; }
+    .btn-timer.pause  { background: #b45309; color: #fff; }
+    .btn-timer.reset  { background: var(--surface2); border: 1px solid #444; color: var(--text); }
+    .btn-timer.next-q { background: var(--surface2); border: 1px solid #444; color: var(--text); }
+
+    /* ── SCOREBOARD ── */
+    .scoreboard {
+      display: grid;
+      grid-template-columns: 1fr 52px 1fr;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .team {
+      border-radius: 14px;
+      padding: 12px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .team-red  { background: linear-gradient(160deg, #2a0d10, #1a0608); border: 2px solid var(--red); }
+    .team-blue { background: linear-gradient(160deg, #071828, #030e18); border: 2px solid var(--blue); }
+
+    .team-name-input {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid currentColor;
+      color: inherit;
+      font-size: clamp(0.9rem, 3.5vw, 1.2rem);
+      font-weight: 700;
+      text-align: center;
+      width: 100%;
+      outline: none;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      padding-bottom: 2px;
+    }
+    .team-red  .team-name-input { color: var(--red); }
+    .team-blue .team-name-input { color: #4db8ff; }
+
+    .score {
+      font-size: clamp(3.5rem, 14vw, 5.5rem);
+      font-weight: 900;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+    .team-red  .score { color: var(--red); }
+    .team-blue .score { color: #4db8ff; }
+
+    .score-buttons {
+      display: flex;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .btn-score {
+      flex: 1;
+      border: none;
+      border-radius: 10px;
+      font-size: clamp(1rem, 4vw, 1.3rem);
+      font-weight: 800;
+      cursor: pointer;
+      padding: 14px 4px;
+      min-height: 56px;
+      transition: transform 0.1s;
+    }
+    .btn-score:active { transform: scale(0.92); }
+    .team-red  .btn-score { background: var(--red); color: #fff; }
+    .team-blue .btn-score { background: var(--blue); color: #fff; }
+
+    /* ── FAUTES ── */
+    .fouls-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .fouls-label {
+      font-size: 0.65rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .fouls-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .fouls-count {
+      font-size: clamp(1.6rem, 6vw, 2.2rem);
+      font-weight: 800;
+      min-width: 36px;
+      text-align: center;
+    }
+    .team-red  .fouls-count { color: #ff8c94; }
+    .team-blue .fouls-count { color: #7dc4ff; }
+
+    .btn-foul-add, .btn-foul-remove {
+      border: none;
+      border-radius: 8px;
+      font-size: 1.2rem;
+      font-weight: 800;
+      cursor: pointer;
+      min-width: 44px;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s;
+    }
+    .btn-foul-add:active, .btn-foul-remove:active { transform: scale(0.92); }
+
+    .team-red  .btn-foul-add    { background: #3d1015; color: var(--red);  border: 1px solid var(--red); }
+    .team-red  .btn-foul-remove { background: #2a0d10; color: #ff8c94;     border: 1px solid #ff8c9488; }
+    .team-blue .btn-foul-add    { background: #071828; color: #4db8ff;     border: 1px solid var(--blue); }
+    .team-blue .btn-foul-remove { background: #030e18; color: #7dc4ff;     border: 1px solid #7dc4ff88; }
+
+    .fouls-dots {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .foul-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #2a2a2a;
+    }
+    .foul-dot.active-red  { background: var(--red); }
+    .foul-dot.active-blue { background: var(--blue); }
+
+    /* ── CENTER ── */
+    .center-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-center {
+      background: var(--surface2);
+      border: 1px solid #444;
+      color: var(--text);
+      border-radius: 10px;
+      font-size: 1.2rem;
+      cursor: pointer;
+      width: 48px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .btn-center:active { transform: scale(0.92); }
+    .btn-center.danger { border-color: #c1121f; color: #ff8c94; }
+
+    /* ── HISTORY ── */
+    .history-panel {
+      background: var(--surface);
+      border-radius: 14px;
+      padding: 10px 14px;
+      max-height: 160px;
+      overflow-y: auto;
+    }
+
+    .history-title {
+      font-size: 0.65rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      padding: 4px 0;
+      border-bottom: 1px solid #222;
+    }
+
+    .badge {
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      min-width: 30px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .badge-red   { background: var(--red);  color: #fff; }
+    .badge-blue  { background: var(--blue); color: #fff; }
+    .badge-foul  { background: #555; color: #fff; }
+    .badge-event { background: #333; color: var(--muted); }
+
+    .history-item .time { color: var(--muted); font-size: 0.72rem; margin-left: auto; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+
+<!-- TIMER -->
+<header>
+  <div class="timer-left">
+    <div class="timer-input-wrap">
+      <label>Min</label>
+      <input type="number" id="timerInput" value="10" min="1" max="99" />
+    </div>
+  </div>
+
+  <div class="timer-center">
+    <div class="timer-display" id="timerDisplay">10:00</div>
+    <div class="quarter-display" id="quarterDisplay">Q1</div>
+  </div>
+
+  <div class="timer-right">
+    <button class="btn-timer start" id="btnStartPause" onclick="startTimer()">▶ Start</button>
+    <button class="btn-timer pause" id="btnPause" onclick="pauseTimer()" style="display:none">⏸ Pause</button>
+    <button class="btn-timer reset" onclick="resetTimer()">↺ Reset</button>
+    <button class="btn-timer next-q" onclick="nextQuarter()">Q suiv.</button>
+  </div>
+</header>
+
+<!-- SCOREBOARD -->
+<div class="scoreboard">
+
+  <!-- TEAM RED -->
+  <div class="team team-red">
+    <input class="team-name-input" id="nameA" value="ÉQUIPE A" maxlength="14" />
+    <div class="score" id="scoreA">0</div>
+    <div class="score-buttons">
+      <button class="btn-score" onclick="addScore('A',1)">+1</button>
+      <button class="btn-score" onclick="addScore('A',2)">+2</button>
+      <button class="btn-score" onclick="addScore('A',3)">+3</button>
+    </div>
+    <div class="fouls-section">
+      <div class="fouls-label">Fautes</div>
+      <div class="fouls-row">
+        <button class="btn-foul-remove" onclick="removeFoul('A')" title="Supprimer faute">✕</button>
+        <div class="fouls-count" id="foulsA">0</div>
+        <button class="btn-foul-add" onclick="addFoul('A')" title="Ajouter faute">+</button>
+      </div>
+      <div class="fouls-dots" id="dotsA"></div>
+    </div>
+  </div>
+
+  <!-- CENTER -->
+  <div class="center-panel">
+    <button class="btn-center" onclick="undo()" title="Annuler">↩</button>
+    <button class="btn-center danger" onclick="resetAll()" title="Reset">⊘</button>
+  </div>
+
+  <!-- TEAM BLUE -->
+  <div class="team team-blue">
+    <input class="team-name-input" id="nameB" value="ÉQUIPE B" maxlength="14" />
+    <div class="score" id="scoreB">0</div>
+    <div class="score-buttons">
+      <button class="btn-score" onclick="addScore('B',1)">+1</button>
+      <button class="btn-score" onclick="addScore('B',2)">+2</button>
+      <button class="btn-score" onclick="addScore('B',3)">+3</button>
+    </div>
+    <div class="fouls-section">
+      <div class="fouls-label">Fautes</div>
+      <div class="fouls-row">
+        <button class="btn-foul-remove" onclick="removeFoul('B')" title="Supprimer faute">✕</button>
+        <div class="fouls-count" id="foulsB">0</div>
+        <button class="btn-foul-add" onclick="addFoul('B')" title="Ajouter faute">+</button>
+      </div>
+      <div class="fouls-dots" id="dotsB"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- HISTORY -->
+<div class="history-panel">
+  <div class="history-title">Historique</div>
+  <div id="historyList">
+    <div style="color:var(--muted);font-size:0.8rem">Aucune action pour l'instant.</div>
+  </div>
+</div>
+
+<script>
+  const state = {
+    scoreA: 0, scoreB: 0,
+    foulsA: 0, foulsB: 0,
+    quarter: 1,
+    timerSeconds: 600,
+    timerRunning: false,
+    history: [],
+    log: [],
+  };
+
+  let timerInterval = null;
+  let audioCtx = null;
+
+  function getAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    return audioCtx;
+  }
+
+  function beep(freq = 880, duration = 0.1, volume = 0.4) {
+    const ctx = getAudio();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.frequency.value = freq;
+    osc.type = 'sine';
+    gain.gain.setValueAtTime(volume, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + duration);
+  }
+
+  function buzzEnd() {
+    const ctx = getAudio();
+    [0, 0.18, 0.36].forEach(offset => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.frequency.value = 440;
+      osc.type = 'square';
+      gain.gain.setValueAtTime(0.3, ctx.currentTime + offset);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + offset + 0.15);
+      osc.start(ctx.currentTime + offset);
+      osc.stop(ctx.currentTime + offset + 0.15);
+    });
+  }
+
+  // ── SCORE ──
+  function addScore(team, pts) {
+    pushSnapshot();
+    state[`score${team}`] += pts;
+    const name = teamName(team);
+    addLog(team === 'A' ? 'red' : 'blue', name, `+${pts} pts`, formatTimer(state.timerSeconds));
+    render();
+  }
+
+  // ── FOULS ──
+  function addFoul(team) {
+    pushSnapshot();
+    state[`fouls${team}`]++;
+    const name = teamName(team);
+    addLog('foul', name, `Faute #${state[`fouls${team}`]}`, formatTimer(state.timerSeconds));
+    render();
+  }
+
+  function removeFoul(team) {
+    if (state[`fouls${team}`] === 0) return;
+    pushSnapshot();
+    state[`fouls${team}`]--;
+    const name = teamName(team);
+    addLog('event', name, `Faute annulée (→ ${state[`fouls${team}`]})`, formatTimer(state.timerSeconds));
+    render();
+  }
+
+  // ── UNDO ──
+  function pushSnapshot() {
+    state.history.push({
+      scoreA: state.scoreA, scoreB: state.scoreB,
+      foulsA: state.foulsA, foulsB: state.foulsB,
+    });
+  }
+
+  function undo() {
+    if (!state.history.length) return;
+    Object.assign(state, state.history.pop());
+    addLog('event', '', 'Undo', '');
+    render();
+  }
+
+  // ── RESET ──
+  function resetAll() {
+    if (!confirm('Tout remettre à zéro ?')) return;
+    state.scoreA = 0; state.scoreB = 0;
+    state.foulsA = 0; state.foulsB = 0;
+    state.quarter = 1;
+    state.history = [];
+    state.log = [];
+    pauseTimer();
+    resetTimer();
+    render();
+  }
+
+  // ── TIMER ──
+  function startTimer() {
+    if (state.timerRunning) return;
+    state.timerRunning = true;
+    document.getElementById('btnStartPause').style.display = 'none';
+    document.getElementById('btnPause').style.display = '';
+    timerInterval = setInterval(() => {
+      if (state.timerSeconds > 0) {
+        state.timerSeconds--;
+        if (state.timerSeconds <= 10 && state.timerSeconds > 0) beep(880, 0.08);
+        if (state.timerSeconds === 0) buzzEnd();
+        renderTimer();
+      } else {
+        pauseTimer();
+      }
+    }, 1000);
+  }
+
+  function pauseTimer() {
+    state.timerRunning = false;
+    clearInterval(timerInterval);
+    timerInterval = null;
+    document.getElementById('btnStartPause').style.display = '';
+    document.getElementById('btnPause').style.display = 'none';
+  }
+
+  function resetTimer() {
+    pauseTimer();
+    const mins = parseInt(document.getElementById('timerInput').value) || 10;
+    state.timerSeconds = mins * 60;
+    renderTimer();
+  }
+
+  function nextQuarter() {
+    pauseTimer();
+    if (state.quarter < 4) state.quarter++;
+    resetTimer();
+  }
+
+  document.getElementById('timerInput').addEventListener('change', resetTimer);
+
+  function formatTimer(secs) {
+    const m = Math.floor(secs / 60).toString().padStart(2, '0');
+    const s = (secs % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+  }
+
+  function renderTimer() {
+    document.getElementById('timerDisplay').textContent = formatTimer(state.timerSeconds);
+    document.getElementById('quarterDisplay').textContent = `Q${state.quarter}`;
+  }
+
+  // ── HELPERS ──
+  function teamName(team) {
+    return document.getElementById(`name${team}`).value || `Équipe ${team}`;
+  }
+
+  function addLog(type, team, action, time) {
+    state.log.unshift({ type, team, action, time });
+    if (state.log.length > 60) state.log.pop();
+  }
+
+  // ── RENDER ──
+  function renderDots(team) {
+    const count = state[`fouls${team}`];
+    const color = team === 'A' ? 'red' : 'blue';
+    const total = Math.max(count, 5);
+    document.getElementById(`dots${team}`).innerHTML =
+      Array.from({ length: total }, (_, i) =>
+        `<div class="foul-dot ${i < count ? `active-${color}` : ''}"></div>`
+      ).join('');
+  }
+
+  function render() {
+    document.getElementById('scoreA').textContent = state.scoreA;
+    document.getElementById('scoreB').textContent = state.scoreB;
+    document.getElementById('foulsA').textContent = state.foulsA;
+    document.getElementById('foulsB').textContent = state.foulsB;
+    renderDots('A');
+    renderDots('B');
+    renderTimer();
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const list = document.getElementById('historyList');
+    if (!state.log.length) {
+      list.innerHTML = '<div style="color:var(--muted);font-size:0.8rem">Aucune action pour l\'instant.</div>';
+      return;
+    }
+    list.innerHTML = state.log.map(({ type, team, action, time }) => {
+      const cls = type === 'red' ? 'badge-red' : type === 'blue' ? 'badge-blue'
+        : type === 'foul' ? 'badge-foul' : 'badge-event';
+      const label = type === 'red' ? '+PTS' : type === 'blue' ? '+PTS'
+        : type === 'foul' ? 'FAUTE' : '•';
+      return `<div class="history-item">
+        <span class="badge ${cls}">${label}</span>
+        <span>${team ? `<strong>${team}</strong> — ` : ''}${action}</span>
+        ${time ? `<span class="time">${time}</span>` : ''}
+      </div>`;
+    }).join('');
+  }
+
+  resetTimer();
+  render();
+</script>
+</body>
+</html>
